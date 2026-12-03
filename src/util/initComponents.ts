@@ -2,6 +2,7 @@ import {
   dispatchEditComponentEvent,
   dispatchEditFieldEvent,
 } from "./frameEvents"
+import { enableInlineEdit } from "./inlineEdit"
 
 const PENCIL_ICON_HTML =
   '<img src="https://cdn.aglty.io/content-manager/images/studio-edit.svg" alt="Edit" />'
@@ -88,6 +89,26 @@ const decorateComponent = (
 }
 
 /**
+ * Wires a component's own plain-text fields for editing in the page. Runs on every pass, not
+ * only the first, so a component decorated before Content Manager's "ready" still gets it;
+ * `enableInlineEdit` skips a field it has already wired.
+ */
+const wireInlineEditFields = (
+  component: Element,
+  pageID: string | null,
+  contentID: string | null,
+  isNestedListItem: boolean
+) => {
+  if (!contentID) return
+  component.querySelectorAll("[data-agility-field]").forEach((field) => {
+    if (field.closest("[data-agility-component], [data-agility-nested-listitem]") !== component) return
+    const fieldName = field.getAttribute("data-agility-field")
+    if (!fieldName) return
+    enableInlineEdit(field, parseInt(contentID), fieldName, pageID ? parseInt(pageID) : -1, isNestedListItem)
+  })
+}
+
+/**
  * Initialize the components on the site
  */
 
@@ -102,6 +123,7 @@ export const initComponents = () => {
     page.querySelectorAll("[data-agility-component]").forEach((component) => {
       const contentID = component.getAttribute("data-agility-component")
       decorateComponent(component, pageID, contentID, false)
+      wireInlineEditFields(component, pageID, contentID, false)
     })
 
     // list items nested inside a component's linked-content-list field - these have no
@@ -111,6 +133,7 @@ export const initComponents = () => {
     page.querySelectorAll("[data-agility-nested-listitem]").forEach((component) => {
       const contentID = component.getAttribute("data-agility-nested-listitem")
       decorateComponent(component, pageID, contentID, true)
+      wireInlineEditFields(component, pageID, contentID, true)
     })
   })
 }

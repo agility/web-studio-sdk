@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Demo Site (decorated page)</title>
+    <!-- Web Studio SDK styles (served from the repo /dist) -->
+    <link rel="stylesheet" href="/dist/web-studio.css" />
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        color: #1f2937;
+        background: #fff;
+      }
+      .hero {
+        max-width: 640px;
+        margin: 3rem auto;
+        padding: 0 1rem;
+      }
+      h1 {
+        font-size: 2.25rem;
+        line-height: 1.15;
+        margin: 0 0 0.75rem;
+      }
+      .subtitle {
+        font-size: 1.15rem;
+        color: #4b5563;
+        margin: 0 0 1.5rem;
+      }
+      .body {
+        line-height: 1.6;
+      }
+      .hint {
+        margin-top: 2rem;
+        font-size: 0.85rem;
+        color: #9ca3af;
+      }
+    </style>
+  </head>
+  <!-- guid must match the parent "CMS" guid -->
+  <body data-agility-guid="demo-guid">
+    <main data-agility-page="123">
+      <section class="hero" data-agility-component="456">
+        <h1 data-agility-field="title">The quick brown fox</h1>
+        <p class="subtitle" data-agility-field="subtitle">
+          Click this text and edit it right here on the page.
+        </p>
+        <!-- HTML field: intentionally left to the sidebar editor -->
+        <div class="body" data-agility-field="body" data-agility-html>
+          <p>This is an <strong>HTML</strong> field &mdash; rich text keeps the sidebar editor for now.</p>
+        </div>
+        <p class="hint">Plain-text fields above are click-to-edit. Hover to see the edit button.</p>
+      </section>
+    </main>
+    <!-- local Web Studio SDK dev build -->
+    <script src="/dist/index.js"></script>
+  </body>
+</html>

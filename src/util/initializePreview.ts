@@ -11,6 +11,7 @@ import {
   getSelectorIndex,
   getUniqueSelector,
 } from "./commentUtils"
+import { setInlineEditEnabled } from "./inlineEdit"
 import {
   dispatchSetCommentCoordsEvent,
   dispatchCommentDictionaryUpdatedEvent,
@@ -111,6 +112,8 @@ export const initializePreview = ({
 
     switch (messageType) {
       case "ready":
+        // Content Manager says which optional features it supports
+        setInlineEditEnabled(arg?.features?.inlineEdit === true)
         initCSSAndPreviewPanel()
         //set the components
         initComponents()

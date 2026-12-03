@@ -13,6 +13,7 @@ export type TFrameEvents =
   | "comment-dictionary-updated"
   | "decorator-map-updated"
   | "set-comment-coords-on-drag-end"
+  | "field-input"
 
 export const invokeFrameEvent = (
   messageType: TFrameEvents,

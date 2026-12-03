@@ -25,6 +25,9 @@ export const applyContentItem = (contentItem: any) => {
       // nested inside another list item's own list).
       if (field.closest("[data-agility-component], [data-agility-nested-listitem]") !== component) return
 
+      // don't overwrite a field the user is typing in on the page: it would move the caret
+      if (field.classList.contains("agility-inline-editing")) return
+
       const fieldName = field.getAttribute("data-agility-field") || ""
 
       //find the field in the content item...

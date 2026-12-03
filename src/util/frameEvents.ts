@@ -72,6 +72,17 @@ export interface IDecoratorMapUpdatedEventArgs {
   decoratorMap: TDecoratorMap
 }
 
+export interface IFieldInputEventArgs {
+  contentID: number | null
+  fieldName: string
+  /** The field's new plain-text value, typed in the page. */
+  value: string
+  /** So Content Manager can open the item if it isn't open yet, as for edit-field. */
+  pageID: number | null
+  /** See IEditComponentEventArgs.isNestedListItem. */
+  isNestedListItem?: boolean
+}
+
 // union type of all possible event arguments
 export type TFrameEventArgs =
   | IReadyEventArgs
@@ -84,6 +95,7 @@ export type TFrameEventArgs =
   | ISetCommentCoordsEventArgs
   | ICommentDictionaryUpdatedEventArgs
   | IDecoratorMapUpdatedEventArgs
+  | IFieldInputEventArgs
   | null
 
 export const dispatchReadyEvent = ({
@@ -185,4 +197,14 @@ export const dispatchDecoratorMapUpdatedEvent = ({
   decoratorMap,
 }: IDecoratorMapUpdatedEventArgs) => {
   invokeFrameEvent("decorator-map-updated", { decoratorMap })
+}
+
+export const dispatchFieldInputEvent = ({
+  contentID,
+  fieldName,
+  value,
+  pageID,
+  isNestedListItem,
+}: IFieldInputEventArgs) => {
+  invokeFrameEvent("field-input", { contentID, fieldName, value, pageID, isNestedListItem })
 }
