@@ -81,6 +81,17 @@ body.agility-live-preview {
         }
       }
 
+      // in-page (click-to-edit) plain-text fields
+      &.agility-inline-edit {
+        cursor: text;
+        outline: none;
+      }
+      &.agility-inline-editing {
+        border: 1px solid #691ad8ff;
+        box-shadow: 0 0 0 3px #691ad833;
+        border-radius: 2px;
+      }
+
       .agility-field-edit {
         transition: all 0.2s ease-in-out;
         position: absolute;

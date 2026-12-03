@@ -2,6 +2,7 @@ import {
   dispatchEditComponentEvent,
   dispatchEditFieldEvent,
 } from "./frameEvents"
+import { enableInlineEdit } from "./inlineEdit"
 
 const PENCIL_ICON_HTML =
   '<img src="https://cdn.aglty.io/content-manager/images/studio-edit.svg" alt="Edit" />'
@@ -84,6 +85,11 @@ const decorateComponent = (
         isNestedListItem,
       })
     })
+
+    // click-to-edit in the page for plain-text fields, when Content Manager has turned it on
+    if (contentID && fieldName) {
+      enableInlineEdit(field, parseInt(contentID), fieldName, pageID ? parseInt(pageID) : -1, isNestedListItem)
+    }
   })
 }
 

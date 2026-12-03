@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Web Studio harness (CMS simulation)</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        height: 100vh;
+        display: flex;
+        color: #111827;
+      }
+      .preview {
+        flex: 1 1 auto;
+        border-right: 1px solid #e5e7eb;
+        display: flex;
+        flex-direction: column;
+      }
+      .preview .bar {
+        background: #691ad8;
+        color: #fff;
+        padding: 0.5rem 1rem;
+        font-size: 0.85rem;
+      }
+      iframe { border: 0; width: 100%; height: 100%; }
+      .sidebar {
+        width: 380px;
+        flex: 0 0 380px;
+        padding: 1rem;
+        overflow: auto;
+        background: #f9fafb;
+      }
+      h2 { font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.04em; color: #6b7280; }
+      label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.8rem; font-weight: 600; color: #374151; }
+      input, textarea {
+        width: 100%; padding: 0.5rem; border: 1px solid #d1d5db; border-radius: 4px; font: inherit;
+      }
+      .log {
+        margin-top: 1.25rem; border-top: 1px solid #e5e7eb; padding-top: 0.75rem;
+        font-family: ui-monospace, monospace; font-size: 0.72rem; color: #374151;
+      }
+      .log div { padding: 2px 0; border-bottom: 1px dashed #eee; white-space: pre-wrap; word-break: break-word; }
+      .in { color: #b91c1c; }
+      .out { color: #1d4ed8; }
+    </style>
+  </head>
+  <body>
+    <div class="preview">
+      <div class="bar">Preview &mdash; edit text directly in the page, or use the boxes on the right &rarr;</div>
+      <iframe id="frame" src="/demo/child.html"></iframe>
+    </div>
+    <div class="sidebar">
+      <h2>Sidebar form (text boxes)</h2>
+      <label for="f-title">title</label>
+      <input id="f-title" value="The quick brown fox" />
+      <label for="f-subtitle">subtitle</label>
+      <input id="f-subtitle" value="Click this text and edit it right here on the page." />
+      <div class="log" id="log"></div>
+    </div>
+
+    <script>
+      // This page stands in for the Manager App / PreviewFrameProvider.
+      const GUID = "demo-guid";
+      const CONTENT_ID = 456;
+      const frame = document.getElementById("frame");
+      const logEl = document.getElementById("log");
+
+      const log = (msg, cls) => {
+        const d = document.createElement("div");
+        if (cls) d.className = cls;
+        d.textContent = msg;
+        logEl.prepend(d);
+      };
+
+      const send = (messageType, arg) =>
+        frame.contentWindow.postMessage(
+          { source: "agility-instance", messageType, guid: GUID, arg },
+          "*"
+        );
+
+      // The real Manager App sends the WHOLE content item on every content-change
+      // (normalizeContentItem -> all Values). Mirror that so applyContentItem has
+      // a value for every decorated field on the component.
+      const values = {
+        title: "The quick brown fox",
+        subtitle: "Click this text and edit it right here on the page.",
+        body: "<p>This is an <strong>HTML</strong> field &mdash; rich text keeps the sidebar editor for now.</p>",
+      };
+      const pushContentChange = () => send("content-change", { contentID: CONTENT_ID, values });
+
+      // ---- messages coming FROM the SDK (child) ----
+      window.addEventListener("message", ({ data }) => {
+        if (!data || data.source !== "agility-preview-center" || data.guid !== GUID) return;
+        const { messageType, arg } = data;
+
+        switch (messageType) {
+          case "ready":
+            log("in  ready  <- SDK connected", "in");
+            // reply with the ready handshake so the SDK inits components + inline edit
+            send("ready", { apiKeys: {}, features: { inlineEdit: new URLSearchParams(location.search).get("inline") !== "off" } });
+            log("out ready  -> handshake reply", "out");
+            break;
+
+          case "field-input":
+            // THE NEW BIT: in-page edit streaming back to the CMS form
+            log(`in  field-input  ${arg.fieldName} = "${arg.value}"`, "in");
+            {
+              values[arg.fieldName] = arg.value;
+              const input = document.getElementById("f-" + arg.fieldName);
+              if (input && input.value !== arg.value) input.value = arg.value;
+            }
+            break;
+
+          case "edit-field":
+            log(`in  edit-field  ${arg.fieldName} (button)`, "in");
+            {
+              const input = document.getElementById("f-" + arg.fieldName);
+              if (input) input.focus();
+            }
+            break;
+
+          case "edit-component":
+            log(`in  edit-component  #${arg.contentID}`, "in");
+            break;
+
+          // ignore the high-frequency / unrelated events for this demo
+          case "navigation":
+          case "sdk-scroll":
+          case "sdk-window-resize":
+          case "decorator-map-updated":
+            break;
+
+          default:
+            log("in  " + messageType, "in");
+        }
+      });
+
+      // ---- form -> page: typing in a sidebar box pushes a content-change ----
+      const wireForm = (fieldName) => {
+        const input = document.getElementById("f-" + fieldName);
+        input.addEventListener("input", () => {
+          values[fieldName] = input.value;
+          pushContentChange();
+          log(`out content-change  ${fieldName} = "${input.value}"`, "out");
+        });
+      };
+      wireForm("title");
+      wireForm("subtitle");
+    </script>
+  </body>
+</html>
