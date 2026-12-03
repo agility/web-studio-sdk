@@ -25,12 +25,21 @@ const frame = page.frameLocator("#frame");
 
 // wait for the SDK handshake to wire up inline editing
 await frame.locator("h1.agility-inline-edit").waitFor({ timeout: 8000 });
-check("SDK connected + plain-text field is contentEditable",
-  await frame.locator('h1[data-agility-field="title"]').getAttribute("contenteditable") === "true");
+const editable = async () =>
+  ["true", "plaintext-only"].includes(await frame.locator('h1[data-agility-field="title"]').getAttribute("contenteditable"));
+check("SDK connected + plain-text field is contentEditable", await editable());
 
 // HTML field must NOT be inline-editable (stays with sidebar)
 const bodyEditable = await frame.locator('[data-agility-field="body"]').getAttribute("contenteditable");
 check("HTML field is left to the sidebar (not contentEditable)", bodyEditable === null);
+
+// ---- clicking in and out without typing sends nothing ----
+const fieldInputCount = async () => (await page.locator("#log").innerText()).match(/field-input/g)?.length ?? 0;
+const before = await fieldInputCount();
+await frame.locator('h1[data-agility-field="title"]').click();
+await page.locator("#f-subtitle").click();
+await page.waitForTimeout(400);
+check("clicking a field without typing sends no field-input", (await fieldInputCount()) === before);
 
 // ---- page -> form : edit the title in the page, expect the sidebar box to update ----
 const titleEl = frame.locator('h1[data-agility-field="title"]');
@@ -83,11 +92,31 @@ for (const [how, select] of [
     `page="${shown}"`);
 }
 
+// ---- Escape cancels: the text goes back to what it was when editing started ----
+{
+  const original = (await titleEl.innerText()).trim();
+  await titleEl.click({ clickCount: 3 });
+  await page.keyboard.type("A typo nobody wants");
+  await page.waitForTimeout(400);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  const shown = (await titleEl.innerText()).trim();
+  check("Escape puts the original text back in the page and the form",
+    shown === original && (await page.locator("#f-title").inputValue()) === original, `page="${shown}"`);
+}
+
 // ---- opt-in: with the CMS not offering inline edit, nothing becomes editable ----
 await page.goto(URL + "?inline=off", { waitUntil: "networkidle" });
 await frame.locator("h1.agility-field").waitFor({ timeout: 8000 });
-check("inline edit stays off when the CMS doesn't turn it on",
-  (await frame.locator('h1[data-agility-field="title"]').getAttribute("contenteditable")) === null);
+check("inline edit stays off when the CMS doesn't turn it on", !(await editable()));
+
+// ---- turned on after the page was decorated, then off again ----
+await page.evaluate(() => window.sendToFrame("ready", { apiKeys: {}, features: { inlineEdit: true } }));
+await page.waitForTimeout(400);
+check("turned on later, already-decorated fields become editable", await editable());
+await page.evaluate(() => window.sendToFrame("ready", { apiKeys: {}, features: { inlineEdit: false } }));
+await page.waitForTimeout(400);
+check("turned off again, fields stop being editable", !(await editable()));
 
 await browser.close();
 

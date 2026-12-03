@@ -89,6 +89,9 @@
         subtitle: "Click this text and edit it right here on the page.",
         body: "<p>This is an <strong>HTML</strong> field &mdash; rich text keeps the sidebar editor for now.</p>",
       };
+      // lets the check script resend "ready" with other settings
+      window.sendToFrame = send;
+
       const pushContentChange = () => send("content-change", { contentID: CONTENT_ID, values });
 
       // ---- messages coming FROM the SDK (child) ----

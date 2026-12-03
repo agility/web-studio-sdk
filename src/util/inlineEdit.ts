@@ -7,37 +7,54 @@ import { dispatchFieldInputEvent } from "./frameEvents"
  * site that upgrades the SDK never gets editable text in front of a Content Manager that
  * can't save it. Rich-text (`data-agility-html`) and fields holding markup (links, images)
  * keep the sidebar-only behaviour.
+ *
+ * Fields are wired up whenever components are decorated, even while it's off, and the
+ * setting switches every wired field on or off, so it doesn't matter whether "ready"
+ * arrives before or after the page's components are decorated.
  */
 let inlineEditEnabled = false
+const wiredFields = new Set<HTMLElement>()
+
+const applyEditable = (el: HTMLElement) => {
+  if (!el.isConnected) {
+    wiredFields.delete(el)
+    return
+  }
+  el.classList.toggle("agility-inline-edit", inlineEditEnabled)
+  if (!inlineEditEnabled) {
+    el.contentEditable = "false"
+    el.classList.remove("agility-inline-editing")
+    return
+  }
+  // plain text only, so Ctrl+B, drag and drop or undo can't put markup in the page
+  el.contentEditable = "plaintext-only"
+  if (el.contentEditable !== "plaintext-only") el.contentEditable = "true"
+}
 
 export const setInlineEditEnabled = (enabled: boolean) => {
   inlineEditEnabled = enabled
+  wiredFields.forEach(applyEditable)
 }
 
 export const isInlineEditEnabled = () => inlineEditEnabled
 
-// read a field's current text, ignoring the injected edit button
+// a field's current text, without the injected edit button; non-breaking spaces the editor
+// inserts at the ends and between double spaces become ordinary ones
 const readFieldText = (field: Element): string => {
   const clone = field.cloneNode(true) as HTMLElement
   clone.querySelectorAll(".agility-field-edit").forEach((b) => b.remove())
-  return (clone.textContent ?? "").trim()
+  return (clone.textContent ?? "").replace(/ /g, " ").trim()
 }
 
-// only plain text: no child elements apart from our own edit button
+// only plain text: no child elements apart from our own edit button. Text inside a button
+// can't be edited reliably (in Firefox a space presses the button), so that's left alone.
 const isPlainTextField = (field: Element) =>
   !field.hasAttribute("data-agility-html") &&
+  !field.parentElement?.closest("button") &&
   Array.from(field.children).every((child) => child.classList.contains("agility-field-edit"))
 
-const debounce = <T extends (...args: any[]) => void>(fn: T, ms: number) => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  return (...args: Parameters<T>) => {
-    if (timer) clearTimeout(timer)
-    timer = setTimeout(() => fn(...args), ms)
-  }
-}
-
 /**
- * Make a plain-text field editable in place. Typing streams the new value to Content
+ * Wire a plain-text field for editing in place. Typing streams the new value to Content
  * Manager in a `field-input` event; Content Manager writes it into the open item's form,
  * the same way the sidebar text box does, and the user saves it from there.
  */
@@ -48,12 +65,9 @@ export const enableInlineEdit = (
   pageID: number,
   isNestedListItem: boolean
 ) => {
-  if (!inlineEditEnabled || !isPlainTextField(field)) return
-  if (field.classList.contains("agility-inline-edit")) return
-
-  field.classList.add("agility-inline-edit")
   const el = field as HTMLElement
-  el.contentEditable = "true"
+  if (wiredFields.has(el) || !isPlainTextField(field)) return
+  wiredFields.add(el)
   el.spellcheck = false
 
   // the injected edit button must not become editable content
@@ -65,6 +79,7 @@ export const enableInlineEdit = (
   // deletes the text but can't insert any, and the field ends up empty. Keep the selection
   // on the text, before the button.
   const keepSelectionOffButton = () => {
+    if (!inlineEditEnabled) return
     const selection = window.getSelection()
     if (!selection || selection.rangeCount === 0) return
     const range = selection.getRangeAt(0)
@@ -90,43 +105,71 @@ export const enableInlineEdit = (
     selection.addRange(range)
   }
 
-  const send = () =>
-    dispatchFieldInputEvent({
-      contentID,
-      fieldName,
-      value: readFieldText(field),
-      pageID,
-      isNestedListItem,
-    })
-  const sendUpdate = debounce(send, 300)
+  // the text when editing started: Escape goes back to it, and an unchanged field sends nothing
+  let textAtFocus = ""
+  let lastSent = ""
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const send = () => {
+    if (timer) clearTimeout(timer)
+    timer = undefined
+    const value = readFieldText(field)
+    if (value === lastSent) return
+    lastSent = value
+    dispatchFieldInputEvent({ contentID, fieldName, value, pageID, isNestedListItem })
+  }
 
   // a click in the field edits it; it mustn't follow a link or reach the site's own handlers
-  el.addEventListener("click", (e) => e.stopPropagation())
-  el.addEventListener("focus", () => field.classList.add("agility-inline-editing"))
+  el.addEventListener("click", (e) => {
+    if (!inlineEditEnabled) return
+    e.preventDefault()
+    e.stopPropagation()
+  })
+  el.addEventListener("focus", () => {
+    if (!inlineEditEnabled) return
+    field.classList.add("agility-inline-editing")
+    textAtFocus = lastSent = readFieldText(field)
+  })
   el.addEventListener("blur", () => {
     field.classList.remove("agility-inline-editing")
-    // flush the final value straight away
-    send()
+    if (inlineEditEnabled) send()
   })
   el.addEventListener("mouseup", keepSelectionOffButton)
   el.addEventListener("keyup", keepSelectionOffButton)
-  el.addEventListener("input", () => sendUpdate())
+  el.addEventListener("input", () => {
+    if (!inlineEditEnabled) return
+    if (timer) clearTimeout(timer)
+    timer = setTimeout(send, 300)
+  })
   el.addEventListener("keydown", (e: KeyboardEvent) => {
-    // keep text fields on one line: Enter commits, Escape leaves the field
-    if (e.key === "Enter" || e.key === "Escape") {
+    if (!inlineEditEnabled) return
+    // don't let typing trigger the site's own keyboard shortcuts
+    e.stopPropagation()
+    // Enter also commits an IME composition (Japanese, Chinese): leave that to the IME
+    if (e.isComposing || e.keyCode === 229) return
+    if (e.key === "Enter") {
+      // keep text fields on one line: Enter commits
       e.preventDefault()
+      el.blur()
+    } else if (e.key === "Escape") {
+      // Escape cancels: back to the text from when editing started
+      e.preventDefault()
+      const button = field.querySelector(".agility-field-edit")
+      field.textContent = textAtFocus
+      if (button) field.appendChild(button)
       el.blur()
     } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
       e.preventDefault()
       selectFieldText()
     }
-    // don't let typing trigger the site's own keyboard shortcuts
-    e.stopPropagation()
   })
   // paste as plain text, so no markup from the clipboard lands in the field
   el.addEventListener("paste", (e: ClipboardEvent) => {
+    if (!inlineEditEnabled) return
     e.preventDefault()
     const text = e.clipboardData?.getData("text/plain") ?? ""
     document.execCommand("insertText", false, text.replace(/\s*\n\s*/g, " "))
   })
+
+  applyEditable(el)
 }
