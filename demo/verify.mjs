@@ -68,6 +68,21 @@ const pageSubtitle = (await frame.locator('[data-agility-field="subtitle"]').inn
 check("form -> page: page subtitle reflects the sidebar edit",
   pageSubtitle === "Updated from the sidebar box", `page="${pageSubtitle}"`);
 
+// ---- select-all then type: the selection mustn't reach the edit button, or the text is lost ----
+for (const [how, select] of [
+  ["triple-click", () => titleEl.click({ clickCount: 3 })],
+  ["Ctrl+A", async () => { await titleEl.click(); await page.keyboard.press("Control+A"); }],
+]) {
+  await select();
+  await page.keyboard.type(`Replaced by ${how}`);
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(400);
+  const shown = (await titleEl.innerText()).trim();
+  check(`select all by ${how}, then type: the text is replaced, not lost`,
+    shown === `Replaced by ${how}` && (await page.locator("#f-title").inputValue()) === `Replaced by ${how}`,
+    `page="${shown}"`);
+}
+
 // ---- opt-in: with the CMS not offering inline edit, nothing becomes editable ----
 await page.goto(URL + "?inline=off", { waitUntil: "networkidle" });
 await frame.locator("h1.agility-field").waitFor({ timeout: 8000 });

@@ -61,6 +61,35 @@ export const enableInlineEdit = (
     .querySelectorAll(".agility-field-edit")
     .forEach((b) => ((b as HTMLElement).contentEditable = "false"))
 
+  // A triple-click selects into the injected edit button, which isn't editable; typing then
+  // deletes the text but can't insert any, and the field ends up empty. Keep the selection
+  // on the text, before the button.
+  const keepSelectionOffButton = () => {
+    const selection = window.getSelection()
+    if (!selection || selection.rangeCount === 0) return
+    const range = selection.getRangeAt(0)
+    const button = field.querySelector(".agility-field-edit")
+    if (!button || !field.contains(range.commonAncestorContainer)) return
+    if (!range.intersectsNode(button)) return
+    const clamped = range.cloneRange()
+    if (button.contains(range.startContainer)) clamped.setStartBefore(button)
+    clamped.setEndBefore(button)
+    selection.removeAllRanges()
+    selection.addRange(clamped)
+  }
+
+  // select-all would also take in the button, so select just the field's text
+  const selectFieldText = () => {
+    const selection = window.getSelection()
+    if (!selection) return
+    const range = document.createRange()
+    range.selectNodeContents(field)
+    const button = field.querySelector(".agility-field-edit")
+    if (button) range.setEndBefore(button)
+    selection.removeAllRanges()
+    selection.addRange(range)
+  }
+
   const send = () =>
     dispatchFieldInputEvent({
       contentID,
@@ -79,12 +108,17 @@ export const enableInlineEdit = (
     // flush the final value straight away
     send()
   })
+  el.addEventListener("mouseup", keepSelectionOffButton)
+  el.addEventListener("keyup", keepSelectionOffButton)
   el.addEventListener("input", () => sendUpdate())
   el.addEventListener("keydown", (e: KeyboardEvent) => {
     // keep text fields on one line: Enter commits, Escape leaves the field
     if (e.key === "Enter" || e.key === "Escape") {
       e.preventDefault()
       el.blur()
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+      e.preventDefault()
+      selectFieldText()
     }
     // don't let typing trigger the site's own keyboard shortcuts
     e.stopPropagation()
