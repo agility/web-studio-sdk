@@ -80,6 +80,8 @@ export const isAllowedOrigin = (origin: string): boolean =>
 const getParentOriginFromBrowser = (): string | undefined => {
   const ancestors = window.location.ancestorOrigins
   if (!ancestors || ancestors.length === 0) return undefined
+  // "null" is the browser declining to say (an opaque origin, or a referrer policy that hides it)
+  if (ancestors[0] === "null") return undefined
   return ancestors[0]
 }
 

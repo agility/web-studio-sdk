@@ -146,6 +146,13 @@ const readSite = (page) =>
     site.imgSrc === "https://cdn.aglty.io/content-manager/images/other.svg?w=40" && site.imgAlt === "Other image",
     `src="${site.imgSrc}"`);
   {
+    // an html field keeps rendering as markup even when its value begins and ends with a link
+    const twoLinks = await push({ body: '<a href="/one">One</a> and <a href="/two">Two</a>' });
+    check("content-change renders an html field that starts with a link as markup",
+      (twoLinks.bodyHtml.match(/<a /g) || []).length === 2 && !twoLinks.bodyHtml.includes("&lt;a"));
+    site = await push({ body: "<p>New <em>rich</em> text</p>" });
+  }
+  {
     const a = site.links[0]?.attributes ?? {};
     check("content-change updates a link field: address, target, rel, title and text",
       site.links.length === 1 && a.href === "/contact" && a.target === "_blank" && a.rel === "noopener" &&

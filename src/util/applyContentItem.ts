@@ -90,7 +90,10 @@ export const applyContentItem = (contentItem: any) => {
 
       //apply the field value to the field...
       if (typeof fieldValue === "string") {
-        if (
+        if (field.hasAttribute("data-agility-html")) {
+          //*** html field: the site marked this field as markup, whatever it starts with
+          field.innerHTML = fieldValue
+        } else if (
           fieldValue &&
           fieldValue.startsWith("<a ") &&
           fieldValue.endsWith("</a>")
@@ -105,13 +108,8 @@ export const applyContentItem = (contentItem: any) => {
             field.textContent = fieldValue
           }
         } else {
-          if (field.hasAttribute("data-agility-html")) {
-            //*** html field
-            field.innerHTML = fieldValue
-          } else {
-            //*** regular field...
-            field.textContent = fieldValue
-          }
+          //*** regular field...
+          field.textContent = fieldValue
         }
 
         if (!fieldEditButton) {
