@@ -88,11 +88,16 @@
         title: "The quick brown fox",
         subtitle: "Click this text and edit it right here on the page.",
         body: "<p>This is an <strong>HTML</strong> field &mdash; rich text keeps the sidebar editor for now.</p>",
+        cta: '<a href="/pricing">See pricing</a>',
+        image: { url: "https://cdn.aglty.io/content-manager/images/studio-edit.svg", label: "Demo image" },
       };
+      // lets the check scripts change any value, then resend the whole item
+      window.demoValues = values;
       // lets the check script resend "ready" with other settings
       window.sendToFrame = send;
 
       const pushContentChange = () => send("content-change", { contentID: CONTENT_ID, values });
+      window.pushContentChange = pushContentChange;
 
       // ---- messages coming FROM the SDK (child) ----
       window.addEventListener("message", ({ data }) => {

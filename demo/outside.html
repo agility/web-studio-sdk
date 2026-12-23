@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>A page that is not Content Manager</title>
+  </head>
+  <body>
+    <!-- Used by verify-origins.mjs. Serve the repo root a second time on port 8081 and open
+         http://127.0.0.1:8081/demo/outside.html: this page frames the demo site from port
+         8080, so it is on an origin the demo site has not allowed. -->
+    <iframe id="frame" src="http://127.0.0.1:8080/demo/child.html" width="800" height="600"></iframe>
+    <script>
+      const frame = document.getElementById("frame");
+      // every message this page gets from the frame
+      window.received = [];
+      window.addEventListener("message", (e) => {
+        if (e.source === frame.contentWindow) window.received.push(e.data);
+      });
+      window.sendToFrame = (messageType, arg) =>
+        frame.contentWindow.postMessage(
+          { source: "agility-instance", messageType, guid: "demo-guid", arg },
+          "*"
+        );
+    </script>
+  </body>
+</html>
