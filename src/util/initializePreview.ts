@@ -13,6 +13,11 @@ import {
 } from "./commentUtils"
 import { setInlineEditEnabled } from "./inlineEdit"
 import {
+  canParentBeContentManager,
+  confirmParentOrigin,
+  isAllowedOrigin,
+} from "./allowedOrigins"
+import {
   dispatchSetCommentCoordsEvent,
   dispatchCommentDictionaryUpdatedEvent,
   dispatchReadyEvent,
@@ -72,6 +77,8 @@ export const initializePreview = ({
   // The parent window should be the PreviewIFrame
   if (!window.parent || !window.parent.postMessage) return
   if (window.self === window.top) return
+  // ...and that parent has to be Content Manager (see allowedOrigins.ts)
+  if (!canParentBeContentManager()) return
 
   setIsInitialized(true)
 
@@ -105,10 +112,21 @@ export const initializePreview = ({
 
   window.addEventListener("scroll", throttledScrollHandler)
 
-  window.addEventListener("message", ({ data }) => {
+  window.addEventListener("message", (event: MessageEvent) => {
+    // only Content Manager, as the page that frames this one, may drive the preview
+    if (event.source !== window.parent) return
+    if (!isAllowedOrigin(event.origin)) return
+
+    const data = event.data
+    if (!data || typeof data !== "object") return
+
     const { source, messageType, guid, arg } = data
     //filter out the messages
+    if (!agilityGuid) return
     if (source !== "agility-instance" || guid !== agilityGuid) return
+
+    // from here on, messages to the parent go to this origin only
+    confirmParentOrigin(event.origin)
 
     switch (messageType) {
       case "ready":
@@ -163,6 +181,7 @@ export const initializePreview = ({
           calcFallbackX,
           calcFallbackY
         })
+        break
       case "update-comment-dictionary": {
         const { commentDictionary } = arg
         // we've received the comment dictionary from the parent, it will be formatted as an ICommmentDictionary. We need to then map over each entry and go through the same process as the comment-create message event and then return an updated dictionary of type IUpdatedCommentDictionary to the parent with the uniqueSelector, offsetX and offsetY added to each entry
@@ -188,16 +207,23 @@ export const initializePreview = ({
               "Web Studio SDK - could not find the unique selector for this comment"
             )
           } else {
-            let element = null
-            if (
-              elementIndex === null ||
-              elementIndex === undefined ||
-              elementIndex === -1
-            ) {
-              element = document.querySelector(uniqueSelector)
-            } else {
-              const elements = document.querySelectorAll(uniqueSelector)
-              element = elements[elementIndex]
+            let element: Element | null = null
+            try {
+              if (
+                elementIndex === null ||
+                elementIndex === undefined ||
+                elementIndex === -1
+              ) {
+                element = document.querySelector(uniqueSelector)
+              } else {
+                const elements = document.querySelectorAll(uniqueSelector)
+                element = elements[elementIndex] ?? null
+              }
+            } catch {
+              // not a selector the browser can use
+              console.warn(
+                "Web Studio SDK - the selector saved for this comment is not valid"
+              )
             }
             if (element) {
               const coords = getAbsolutePositionFromPercentage(
@@ -221,6 +247,7 @@ export const initializePreview = ({
         }
         ///*   */send the updated dictionary back to the parent
         dispatchCommentDictionaryUpdatedEvent({ updatedCommentDictionary })
+        break
       }
       case "content-change": {
         const contentItem = arg

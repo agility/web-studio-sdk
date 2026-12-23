@@ -1,5 +1,6 @@
 import { TFrameEventArgs } from "./frameEvents"
 import { getGuid } from "./getGuid"
+import { getParentTargetOrigins } from "./allowedOrigins"
 
 export type TFrameEvents =
   | "ready"
@@ -21,14 +22,15 @@ export const invokeFrameEvent = (
 ) => {
   const agilityGuid = getGuid(`invoke frame event`)
 
-  //send a message to the parent window to let it know we are ready
-  window.parent.postMessage(
-    {
-      source: "agility-preview-center",
-      guid: agilityGuid,
-      messageType,
-      arg,
-    },
-    "*"
-  )
+  const message = {
+    source: "agility-preview-center",
+    guid: agilityGuid,
+    messageType,
+    arg,
+  }
+
+  //send a message to the parent window, addressed to Content Manager only (see allowedOrigins.ts)
+  getParentTargetOrigins().forEach((targetOrigin) => {
+    window.parent.postMessage(message, targetOrigin)
+  })
 }
