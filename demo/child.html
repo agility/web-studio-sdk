@@ -38,8 +38,12 @@
       }
     </style>
   </head>
-  <!-- guid must match the parent "CMS" guid -->
-  <body data-agility-guid="demo-guid">
+  <!-- guid must match the parent "CMS" guid. The harness (parent.html) is not Content
+       Manager, so the page names the origins it is served from when run locally. -->
+  <body
+    data-agility-guid="demo-guid"
+    data-agility-studio-origins="http://127.0.0.1:8080 http://localhost:8080"
+  >
     <main data-agility-page="123">
       <section class="hero" data-agility-component="456">
         <h1 data-agility-field="title">The quick brown fox</h1>
@@ -49,6 +53,12 @@
         <!-- HTML field: intentionally left to the sidebar editor -->
         <div class="body" data-agility-field="body" data-agility-html>
           <p>This is an <strong>HTML</strong> field &mdash; rich text keeps the sidebar editor for now.</p>
+        </div>
+        <!-- link field: its value is a whole <a> tag -->
+        <p data-agility-field="cta"><a href="/pricing">See pricing</a></p>
+        <!-- image field -->
+        <div data-agility-field="image">
+          <img src="https://cdn.aglty.io/content-manager/images/studio-edit.svg?w=40" alt="Demo image" width="40" height="40" />
         </div>
         <p class="hint">Plain-text fields above are click-to-edit. Hover to see the edit button.</p>
       </section>

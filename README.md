@@ -118,6 +118,29 @@ npm install @agility/web-studio-sdk
 yarn add @agility/web-studio-sdk
 ```
 
+## Which Pages The SDK Talks To
+
+The SDK only does anything when your page is shown in a frame by Content Manager
+(`https://app.agilitycms.com`). It accepts messages from that parent page only, and sends its own
+messages to that origin only. Framed by any other page, or opened directly, it stays idle. The list
+of origins is in [`src/util/allowedOrigins.ts`](src/util/allowedOrigins.ts).
+
+Your site still has to let Content Manager frame it. Send this response header, as described in
+[Getting Started With Web Studio](https://agilitycms.com/docs/overview/web-studio):
+
+```http
+Content-Security-Policy: frame-ancestors 'self' https://app.agilitycms.com
+```
+
+If you frame your site from a page of your own while testing, name that page's origin on the body
+element. Separate several with spaces or commas:
+
+```html
+<body data-agility-guid="YOUR_GUID" data-agility-studio-origins="http://localhost:8080"></body>
+```
+
+The attribute has to be in the page when the SDK script runs. Leave it out in production.
+
 ## Running This Project Locally
 
 You will need to have an Agility CMS instance and a website that you can also run locally. In the root of your site, add the following script tag
@@ -141,6 +164,19 @@ Also here is a handy Regex that's useful for debugging frame events in the chrom
 ```regex
 /^Web Studio (SDK|CMS)/
 ```
+
+### The demo harness
+
+`demo/parent.html` stands in for Content Manager and frames `demo/child.html`, a small decorated
+page that uses the local build. Run `npm run build`, serve the repo root
+(`npx http-server . -p 8080 -c-1`) and open `http://127.0.0.1:8080/demo/parent.html`.
+
+Two scripts check it headlessly (both need Playwright; see the top of each file):
+
+- `node demo/verify.mjs`: in-page editing.
+- `node demo/verify-origins.mjs`: which pages the SDK talks to, and how a link field's value reaches
+  the page. Serve the repo root a second time on port 8081 first, so there is a page on another
+  origin.
 
 ## Deployment
 
